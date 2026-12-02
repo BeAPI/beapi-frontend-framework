@@ -3,6 +3,7 @@
 - Ajout du service `Content_Picking` : configuration des blocs de remontée dynamique et manuelle (`beapi/dynamic-block`, `beapi/manual-block`), sans erreur si le plugin est absent
 - Blocs de remontée : articles par défaut, modes grille, liste et mega menu, templates dans `components/parts/content-picking-block/`
 - Ajout de la card article `components/loops/crd-post.php` (niveau de titre réglable, option `is_megamenu`) et de son emplacement d’image `card-post`
+- Activation du mode panel mobile de Be API Mega Menu Block (`add_theme_support( 'beapi-mega-menu-panel', [ 'breakpoint' => 1200 ] )`) : sur les nouveaux projets, les sous-menus s'ouvrent en panel au lieu de l'accordéon, sous le breakpoint du menu burger (`mobile-to-desktop-nav`, 1200 px). Nécessite Be API Mega Menu Block 1.3.0 ou plus ; sans effet avec une version antérieure ou sans le plugin.
 
 # 5.5.1
 

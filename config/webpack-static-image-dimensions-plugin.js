@@ -22,8 +22,17 @@ function getSvgDimensionsFromContents(contents) {
 		return null
 	}
 
-	const widthMatch = contents.match(/\bwidth="(\d+(?:\.\d+)?)"/)
-	const heightMatch = contents.match(/\bheight="(\d+(?:\.\d+)?)"/)
+	// Only the root <svg> tag sizes the image: child elements (<rect width>) and
+	// prefixed attributes (stroke-width) must not be read as its dimensions.
+	const rootMatch = contents.match(/<svg\b[^>]*>/)
+
+	if (!rootMatch) {
+		return null
+	}
+
+	const root = rootMatch[0]
+	const widthMatch = root.match(/\swidth="(\d+(?:\.\d+)?)"/)
+	const heightMatch = root.match(/\sheight="(\d+(?:\.\d+)?)"/)
 
 	if (widthMatch && heightMatch) {
 		return {
@@ -32,7 +41,7 @@ function getSvgDimensionsFromContents(contents) {
 		}
 	}
 
-	const viewBoxMatch = contents.match(/\bviewBox="[\d.\s-]+?\s+([\d.]+)\s+([\d.]+)"/)
+	const viewBoxMatch = root.match(/\sviewBox="[\d.\s-]+?\s+([\d.]+)\s+([\d.]+)"/)
 
 	if (viewBoxMatch) {
 		return {

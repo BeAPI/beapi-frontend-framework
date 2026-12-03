@@ -228,15 +228,23 @@ function read_theme_static_image_dimensions_from_filesystem( string $relative_th
 			return null;
 		}
 
-		if ( preg_match( '/\bwidth="(\d+(?:\.\d+)?)"/', $contents, $width_match )
-			&& preg_match( '/\bheight="(\d+(?:\.\d+)?)"/', $contents, $height_match ) ) {
+		// Only the root <svg> tag sizes the image: child elements (<rect width>) and
+		// prefixed attributes (stroke-width) must not be read as its dimensions.
+		if ( ! preg_match( '/<svg\b[^>]*>/', $contents, $root_match ) ) {
+			return null;
+		}
+
+		$root = $root_match[0];
+
+		if ( preg_match( '/\swidth="(\d+(?:\.\d+)?)"/', $root, $width_match )
+			&& preg_match( '/\sheight="(\d+(?:\.\d+)?)"/', $root, $height_match ) ) {
 			return [
 				'width'  => (int) round( (float) $width_match[1] ),
 				'height' => (int) round( (float) $height_match[1] ),
 			];
 		}
 
-		if ( preg_match( '/\bviewBox="[\d.\s-]+?\s+([\d.]+)\s+([\d.]+)"/', $contents, $view_box_match ) ) {
+		if ( preg_match( '/\sviewBox="[\d.\s-]+?\s+([\d.]+)\s+([\d.]+)"/', $root, $view_box_match ) ) {
 			return [
 				'width'  => max( 1, (int) round( (float) $view_box_match[1] ) ),
 				'height' => max( 1, (int) round( (float) $view_box_match[2] ) ),

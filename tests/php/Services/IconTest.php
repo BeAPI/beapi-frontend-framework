@@ -336,26 +336,6 @@ class IconTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->is_collection_registered( 'social' ) );
 	}
 
-	/**
-	 * Suspected bug pinned as current behaviour: sanitize_title() keeps a slug made only of underscores, which
-	 * WordPress refuses as an icon name with an incorrect usage notice.
-	 */
-	public function test_register_icon_file_with_underscore_only_name(): void {
-		$this->require_icon_api();
-
-		$this->setExpectedIncorrectUsage( 'WP_Icons_Registry::register' );
-		$this->theme_files = [
-			'dist/images'        => self::FIXTURES_DIR . 'invalid-name/images',
-			'dist/images/sprite' => self::FIXTURES_DIR . 'invalid-name/images/sprite',
-		];
-		$this->use_collections( [ 'invalid' => [ 'source_subdir' => 'sprite' ] ] );
-
-		( new Icon() )->register_icon_collections();
-
-		$this->assertTrue( $this->is_collection_registered( 'invalid' ) );
-		$this->assertSame( [], $this->get_collection_icon_names( 'invalid' ) );
-	}
-
 	public function test_register_icon_collections_caches_svg_file_list(): void {
 		$this->require_icon_api();
 

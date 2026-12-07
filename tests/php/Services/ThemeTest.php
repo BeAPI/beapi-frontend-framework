@@ -15,6 +15,7 @@ class ThemeTest extends WP_UnitTestCase {
 		'html5',
 		'title-tag',
 		'yoast-seo-breadcrumbs',
+		'beapi-mega-menu-panel',
 	];
 
 	private const HTML5 = [ 'comment-list', 'comment-form', 'search-form', 'gallery', 'caption', 'script', 'style' ];
@@ -78,6 +79,7 @@ class ThemeTest extends WP_UnitTestCase {
 		}
 
 		$this->assertSame( [ self::HTML5 ], get_theme_support( 'html5' ) );
+		$this->assertSame( [ [ 'breakpoint' => 1200 ] ], get_theme_support( 'beapi-mega-menu-panel' ) );
 		$this->assertFalse( current_theme_supports( 'core-block-patterns' ) );
 	}
 

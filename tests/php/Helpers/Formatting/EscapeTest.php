@@ -18,9 +18,9 @@ if ( ! function_exists( 'bea_tests_helpers_escape' ) ) {
 
 class EscapeTest extends WP_UnitTestCase {
 
-	public function test_attribute_without_existing_escape_function_returns_raw_value(): void {
+	public function test_attribute_without_existing_escape_function_falls_back_to_esc_attr(): void {
 		$this->assertSame( 'ok', escape_attribute_value( 'ok', '' ) );
-		$this->assertSame( '<b>"ok"</b>', escape_attribute_value( '<b>"ok"</b>', 'bea_unknown_escape_function' ) );
+		$this->assertSame( '&lt;b&gt;&quot;ok&quot;&lt;/b&gt;', escape_attribute_value( '<b>"ok"</b>', 'bea_unknown_escape_function' ) );
 	}
 
 	public function test_attribute_uses_custom_escape_function(): void {
@@ -33,9 +33,9 @@ class EscapeTest extends WP_UnitTestCase {
 		$this->assertSame( '', escape_attribute_value( 'javascript:alert(1)', 'esc_url' ) );
 	}
 
-	public function test_content_without_existing_escape_function_returns_raw_value(): void {
+	public function test_content_without_existing_escape_function_falls_back_to_kses_post(): void {
 		$this->assertSame( 'ok', escape_content_value( 'ok', '' ) );
-		$this->assertSame( '<script>ok</script>', escape_content_value( '<script>ok</script>', 'bea_unknown_escape_function' ) );
+		$this->assertSame( 'ok<b>ok</b>', escape_content_value( '<script>ok</script><b>ok</b>', 'bea_unknown_escape_function' ) );
 	}
 
 	public function test_content_uses_custom_escape_function(): void {

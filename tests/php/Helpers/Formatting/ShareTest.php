@@ -14,7 +14,7 @@ class ShareTest extends WP_UnitTestCase {
 	public function test_facebook(): void {
 		$this->assertSame(
 			sprintf(
-				'<li><button class="share__link" data-seo-click="true" type="button" role="link" data-href="http://www.facebook.com/sharer.php?u=https://localhost.dev" data-rel="noopener" data-target="_blank"><span class="sr-only">New window</span>%s<span class="sr-only">Share on Facebook</span></button></li>',
+				'<li><button class="share__link" data-seo-click="true" type="button" role="link" data-href="https://www.facebook.com/sharer.php?u=https://localhost.dev" data-rel="noopener" data-target="_blank"><span class="sr-only">New window</span>%s<span class="sr-only">Share on Facebook</span></button></li>',
 				get_the_icon( 'social/facebook' )
 			),
 			get_share_link( 'facebook', 'https://localhost.dev' )
@@ -48,7 +48,7 @@ class ShareTest extends WP_UnitTestCase {
 	 */
 	public function test_link_to_share_is_not_url_encoded(): void {
 		$this->assertStringContainsString(
-			'data-href="http://www.facebook.com/sharer.php?u=https://localhost.dev/?a=1&#038;b=2"',
+			'data-href="https://www.facebook.com/sharer.php?u=https://localhost.dev/?a=1&#038;b=2"',
 			get_share_link( 'facebook', 'https://localhost.dev/?a=1&b=2' )
 		);
 	}

@@ -193,9 +193,9 @@ class IconTest extends WP_UnitTestCase {
 			$registry->get_registered( 'beapi-social' )
 		);
 
-		// readme.txt is not an SVG, ___.svg sanitizes to an empty slug.
+		// readme.txt is not an SVG.
 		$this->assertSame( [ 'beapi-social/facebook' ], $this->get_collection_icon_names( 'beapi-social' ) );
-		$this->assertSame( [ 'beapi-sprite/arrow-right', 'beapi-sprite/closeicon' ], $this->get_collection_icon_names( 'beapi-sprite' ) );
+		$this->assertSame( [ 'beapi-sprite/arrow-right', 'beapi-sprite/close_icon' ], $this->get_collection_icon_names( 'beapi-sprite' ) );
 
 		$icons = WP_Icons_Registry::get_instance();
 
@@ -208,10 +208,9 @@ class IconTest extends WP_UnitTestCase {
 		$this->assertSame( 'Arrow Right', $arrow['label'] );
 		$this->assertSame( realpath( self::FIXTURES_DIR . 'images/sprite/arrow-right.svg' ), $arrow['file_path'] );
 
-		// Suspected bug pinned as current behaviour: the slug cleanup deletes underscores (allowed by WordPress)
-		// instead of keeping or converting them, Close_Icon.svg becomes "closeicon".
-		$close = $icons->get_registered_icon( 'beapi-sprite/closeicon' );
-		$this->assertSame( 'Closeicon', $close['label'] );
+		// sanitize_title() lowercases the file name and keeps underscores.
+		$close = $icons->get_registered_icon( 'beapi-sprite/close_icon' );
+		$this->assertSame( 'Close Icon', $close['label'] );
 		$this->assertSame( realpath( self::FIXTURES_DIR . 'images/sprite/Close_Icon.svg' ), $close['file_path'] );
 	}
 
@@ -274,25 +273,9 @@ class IconTest extends WP_UnitTestCase {
 
 		( new Icon() )->register_icon_collections();
 
-		$registry = WP_Icon_Collections_Registry::get_instance();
-		$this->assertSame(
-			[
-				'description' => '',
-				'label'       => 'custom',
-				'slug'        => 'custom',
-			],
-			$registry->get_registered( 'custom' )
-		);
-		$this->assertSame(
-			[
-				'description' => '',
-				'label'       => 'Numeric',
-				'slug'        => '42',
-			],
-			$registry->get_registered( '42' )
-		);
-		$this->assertSame( [], $this->get_collection_icon_names( 'custom' ) );
-		$this->assertSame( [], $this->get_collection_icon_names( '42' ) );
+		// A collection without SVG files is not registered.
+		$this->assertFalse( $this->is_collection_registered( 'custom' ) );
+		$this->assertFalse( $this->is_collection_registered( '42' ) );
 	}
 
 	public function test_register_icon_collections_sanitizes_subdir(): void {
@@ -300,7 +283,7 @@ class IconTest extends WP_UnitTestCase {
 
 		$this->use_collections(
 			[
-				// Sanitized to an empty string: collection registered, no icon lookup.
+				// Sanitized to an empty string: no icon lookup, collection not registered.
 				'traversal' => [ 'source_subdir' => '../..' ],
 				// Sanitized to "social".
 				'upper'     => [ 'source_subdir' => '../SOCIAL/' ],
@@ -309,9 +292,8 @@ class IconTest extends WP_UnitTestCase {
 
 		( new Icon() )->register_icon_collections();
 
-		$this->assertTrue( $this->is_collection_registered( 'traversal' ) );
+		$this->assertFalse( $this->is_collection_registered( 'traversal' ) );
 		$this->assertTrue( $this->is_collection_registered( 'upper' ) );
-		$this->assertSame( [], $this->get_collection_icon_names( 'traversal' ) );
 		$this->assertSame( [ 'upper/facebook' ], $this->get_collection_icon_names( 'upper' ) );
 	}
 
@@ -323,8 +305,7 @@ class IconTest extends WP_UnitTestCase {
 
 		( new Icon() )->register_icon_collections();
 
-		$this->assertTrue( $this->is_collection_registered( 'outside' ) );
-		$this->assertSame( [], $this->get_collection_icon_names( 'outside' ) );
+		$this->assertFalse( $this->is_collection_registered( 'outside' ) );
 	}
 
 	public function test_register_icon_collections_accepts_sibling_folder_sharing_the_prefix(): void {
@@ -352,8 +333,47 @@ class IconTest extends WP_UnitTestCase {
 
 		( new Icon() )->register_icon_collections();
 
-		$this->assertTrue( $this->is_collection_registered( 'social' ) );
-		$this->assertSame( [], $this->get_collection_icon_names( 'social' ) );
+		$this->assertFalse( $this->is_collection_registered( 'social' ) );
+	}
+
+	/**
+	 * Suspected bug pinned as current behaviour: sanitize_title() keeps a slug made only of underscores, which
+	 * WordPress refuses as an icon name with an incorrect usage notice.
+	 */
+	public function test_register_icon_file_with_underscore_only_name(): void {
+		$this->require_icon_api();
+
+		$this->setExpectedIncorrectUsage( 'WP_Icons_Registry::register' );
+		$this->theme_files = [
+			'dist/images'        => self::FIXTURES_DIR . 'invalid-name/images',
+			'dist/images/sprite' => self::FIXTURES_DIR . 'invalid-name/images/sprite',
+		];
+		$this->use_collections( [ 'invalid' => [ 'source_subdir' => 'sprite' ] ] );
+
+		( new Icon() )->register_icon_collections();
+
+		$this->assertTrue( $this->is_collection_registered( 'invalid' ) );
+		$this->assertSame( [], $this->get_collection_icon_names( 'invalid' ) );
+	}
+
+	public function test_register_icon_collections_caches_svg_file_list(): void {
+		$this->require_icon_api();
+
+		$this->assertSame( '', wp_get_development_mode(), 'The cache is skipped in theme development mode.' );
+
+		$directory = realpath( self::FIXTURES_DIR . 'images/social' );
+		$cache_key = 'bff_icon_svg_files_' . md5( $directory . ':' . (string) filemtime( $directory ) );
+		$this->use_collections( [ 'beapi-social' => [ 'source_subdir' => 'social' ] ] );
+
+		( new Icon() )->register_icon_collections();
+		$this->assertSame( [ $directory . '/facebook.svg' ], get_transient( $cache_key ) );
+
+		// The cached list wins over the directory content.
+		wp_unregister_icon_collection( 'beapi-social' );
+		set_transient( $cache_key, [ realpath( self::FIXTURES_DIR . 'images/sprite/arrow-right.svg' ) ] );
+
+		( new Icon() )->register_icon_collections();
+		$this->assertSame( [ 'beapi-social/arrow-right' ], $this->get_collection_icon_names( 'beapi-social' ) );
 	}
 
 	public function test_register_icon_label_and_properties_filters(): void {

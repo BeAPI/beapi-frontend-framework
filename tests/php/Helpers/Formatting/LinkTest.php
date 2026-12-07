@@ -139,7 +139,7 @@ class LinkTest extends WP_UnitTestCase {
 
 	public function test_get_the_link_custom_escape(): void {
 		$this->assertSame(
-			'<a href="https://localhost.dev" data-raw="<b>">&lt;b&gt;</a>',
+			'<a href="https://localhost.dev" data-raw="&lt;b&gt;">&lt;b&gt;</a>',
 			get_the_link(
 				[
 					'href'     => 'https://localhost.dev',
@@ -173,30 +173,37 @@ class LinkTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * Suspected bug: in button mode the helper reads $attributes['rel'] and $attributes['target'] unconditionally,
-	 * so a link without target="_blank" raises an "Undefined array key" warning. Pin the current behaviour.
-	 */
-	public function test_get_the_link_button_mode_without_target_blank_raises_warning(): void {
-		$warnings = [];
-		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
-		set_error_handler(
-			static function ( int $errno, string $errstr ) use ( &$warnings ): bool {
-				$warnings[] = $errstr;
-
-				return true;
-			},
-			E_WARNING
+	public function test_get_the_link_button_mode_without_target(): void {
+		$this->assertSame(
+			'<button data-seo-click="true" type="button" role="link" data-href="https://localhost.dev" data-rel="" data-target=""></button>',
+			get_the_link( [ 'href' => 'https://localhost.dev' ], [ 'mode' => 'button' ] )
 		);
+	}
 
-		try {
-			$markup = get_the_link( [ 'href' => 'https://localhost.dev' ], [ 'mode' => 'button' ] );
-		} finally {
-			restore_error_handler();
-		}
+	public function test_get_the_link_partial_escape_map_keeps_url_escaping(): void {
+		$this->assertSame(
+			'<a title="&lt;b&gt;" href=""></a>',
+			get_the_link(
+				[
+					'href'  => 'javascript:alert(1)',
+					'title' => '<b>',
+				],
+				[ 'escape' => [ 'title' => 'esc_attr' ] ]
+			)
+		);
+	}
 
-		$this->assertSame( [ 'Undefined array key "rel"', 'Undefined array key "target"' ], $warnings );
-		$this->assertSame( '<button data-seo-click="true" type="button" role="link" data-href="https://localhost.dev" data-rel data-target></button>', $markup );
+	public function test_get_the_link_button_mode_forces_url_escaping_on_data_href(): void {
+		$this->assertSame(
+			'<button data-seo-click="true" type="button" role="link" data-href="" data-rel="" data-target=""></button>',
+			get_the_link(
+				[ 'href' => 'javascript:alert(1)' ],
+				[
+					'mode'   => 'button',
+					'escape' => [ 'data-href' => 'bea_unknown_escape_function' ],
+				]
+			)
+		);
 	}
 
 	public function test_get_the_link_filters(): void {

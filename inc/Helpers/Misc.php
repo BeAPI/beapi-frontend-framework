@@ -79,34 +79,22 @@ function get_file_infos( int $file_id ): array {
 }
 
 /**
- * Delete cached file infos for an attachment.
+ * Delete cached file infos when an attachment's post cache is cleaned.
  *
- * @param int $file_id Attachment ID.
- */
-function delete_file_infos_cache( int $file_id ): void {
-	wp_cache_delete( $file_id, FILE_INFOS_CACHE_GROUP );
-}
-
-/**
- * Invalidate file infos cache when attached file path or metadata (incl. filesize) change.
+ * clean_post_cache runs when an attachment is updated or deleted.
  *
- * @param mixed  $meta_id   Meta ID, or list of meta IDs for deleted_post_meta.
- * @param int    $object_id Object ID.
- * @param string $meta_key  Meta key.
+ * @param int      $post_id Post ID.
+ * @param \WP_Post $post    Post object.
  */
-function delete_file_infos_cache_on_meta_change( $meta_id, $object_id, string $meta_key ): void {
-	if ( ! in_array( $meta_key, [ '_wp_attachment_metadata', '_wp_attached_file' ], true ) ) {
+function delete_file_infos_cache( int $post_id, \WP_Post $post ): void {
+	if ( 'attachment' !== $post->post_type ) {
 		return;
 	}
 
-	delete_file_infos_cache( (int) $object_id );
+	wp_cache_delete( $post_id, FILE_INFOS_CACHE_GROUP );
 }
 
-add_action( 'edit_attachment', __NAMESPACE__ . '\\delete_file_infos_cache' );
-add_action( 'delete_attachment', __NAMESPACE__ . '\\delete_file_infos_cache' );
-add_action( 'added_post_meta', __NAMESPACE__ . '\\delete_file_infos_cache_on_meta_change', 10, 3 );
-add_action( 'updated_post_meta', __NAMESPACE__ . '\\delete_file_infos_cache_on_meta_change', 10, 3 );
-add_action( 'deleted_post_meta', __NAMESPACE__ . '\\delete_file_infos_cache_on_meta_change', 10, 3 );
+add_action( 'clean_post_cache', __NAMESPACE__ . '\\delete_file_infos_cache', 10, 2 );
 
 /**
  * Resolve attachment filesize in bytes from metadata, with wp_filesize() fallback and meta backfill.
@@ -169,55 +157,80 @@ function get_file_detail( string $file_name, string $file_ext, string $file_size
 /**
  * Get accessible file size label from raw bytes (screen-reader friendly, pluralized units).
  *
- * Mirrors size_format() unit thresholds without parsing its localized output.
+ * Copy of size_format() with full, pluralized unit names instead of unit symbols.
  *
- * @param int $bytes File size in bytes.
+ * @see size_format()
  *
- * @return string
+ * @param int|string $bytes    Number of bytes. Note max integer size for integers.
+ * @param int        $decimals Optional. Precision of number of decimal places. Default 0.
+ *
+ * @return string Accessible file size label, or an empty string on failure.
  */
-function get_accessible_file_size_label( int $bytes ): string {
-	if ( $bytes <= 0 ) {
-		return '';
-	}
-
+function get_accessible_file_size_label( $bytes, int $decimals = 0 ): string {
 	$quant = [
-		'tb' => TB_IN_BYTES,
-		'gb' => GB_IN_BYTES,
-		'mb' => MB_IN_BYTES,
-		'kb' => KB_IN_BYTES,
-		'b'  => 1,
+		[
+			YB_IN_BYTES,
+			/* translators: %s: Number of yottabytes. */
+			_n_noop( '%s yottabyte', '%s yottabytes', 'beapi-frontend-framework' ),
+		],
+		[
+			ZB_IN_BYTES,
+			/* translators: %s: Number of zettabytes. */
+			_n_noop( '%s zettabyte', '%s zettabytes', 'beapi-frontend-framework' ),
+		],
+		[
+			EB_IN_BYTES,
+			/* translators: %s: Number of exabytes. */
+			_n_noop( '%s exabyte', '%s exabytes', 'beapi-frontend-framework' ),
+		],
+		[
+			PB_IN_BYTES,
+			/* translators: %s: Number of petabytes. */
+			_n_noop( '%s petabyte', '%s petabytes', 'beapi-frontend-framework' ),
+		],
+		[
+			TB_IN_BYTES,
+			/* translators: %s: Number of terabytes. */
+			_n_noop( '%s terabyte', '%s terabytes', 'beapi-frontend-framework' ),
+		],
+		[
+			GB_IN_BYTES,
+			/* translators: %s: Number of gigabytes. */
+			_n_noop( '%s gigabyte', '%s gigabytes', 'beapi-frontend-framework' ),
+		],
+		[
+			MB_IN_BYTES,
+			/* translators: %s: Number of megabytes. */
+			_n_noop( '%s megabyte', '%s megabytes', 'beapi-frontend-framework' ),
+		],
+		[
+			KB_IN_BYTES,
+			/* translators: %s: Number of kilobytes. */
+			_n_noop( '%s kilobyte', '%s kilobytes', 'beapi-frontend-framework' ),
+		],
+		[
+			1,
+			/* translators: %s: Number of bytes. */
+			_n_noop( '%s byte', '%s bytes', 'beapi-frontend-framework' ),
+		],
 	];
 
-	$unit = 'b';
-	$mag  = 1;
+	if ( 0 === $bytes ) {
+		return sprintf( translate_nooped_plural( $quant[ array_key_last( $quant ) ][1], 0, 'beapi-frontend-framework' ), number_format_i18n( 0, $decimals ) );
+	}
 
-	foreach ( $quant as $unit_key => $unit_mag ) {
-		if ( (float) $bytes >= $unit_mag ) {
-			$unit = $unit_key;
-			$mag  = $unit_mag;
-			break;
+	foreach ( $quant as [ $mag, $label ] ) {
+		if ( (float) $bytes >= $mag ) {
+			$value = $bytes / $mag;
+
+			return sprintf(
+				translate_nooped_plural( $label, (int) round( $value ), 'beapi-frontend-framework' ),
+				number_format_i18n( $value, $decimals )
+			);
 		}
 	}
 
-	$value     = $bytes / $mag;
-	$int_value = (int) round( $value );
-	$formatted = number_format_i18n( $value, 0 );
-
-	/* translators: file size units (byte, kilobyte, megabyte, etc.) */
-	$unit_label = match ( $unit ) {
-		'b'     => _n( 'byte', 'bytes', $int_value, 'beapi-frontend-framework' ),
-		'kb'    => _n( 'kilobyte', 'kilobytes', $int_value, 'beapi-frontend-framework' ),
-		'mb'    => _n( 'megabyte', 'megabytes', $int_value, 'beapi-frontend-framework' ),
-		'gb'    => _n( 'gigabyte', 'gigabytes', $int_value, 'beapi-frontend-framework' ),
-		'tb'    => _n( 'terabyte', 'terabytes', $int_value, 'beapi-frontend-framework' ),
-		default => null,
-	};
-
-	if ( null === $unit_label ) {
-		return '';
-	}
-
-	return $formatted . ' ' . $unit_label;
+	return '';
 }
 
 /**
